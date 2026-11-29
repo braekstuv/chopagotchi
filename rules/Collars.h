@@ -93,16 +93,6 @@ inline int onWalkMinute(Progress& p, const Config& c, float roll)
     return got;
 }
 
-// The next collar after `current` that can be worn (wraps around).
-inline int next(const Progress& p, const Config& c, int current)
-{
-    for (int i = 1; i <= kCount; ++i) {
-        int k = ((current < 0 ? 0 : current) + i) % kCount;
-        if (isUnlocked(p, c, k)) return k;
-    }
-    return 0;
-}
-
 // "Locked: 10 walks (3/10)" and so on; empty when the collar can be worn.
 // For the log: the app itself only says that a collar is locked.
 inline void hint(const Progress& p, const Config& c, int collar, char* out, size_t n)

@@ -10,7 +10,6 @@
 
 // [Settings]
 static int cfgEnabled = 1;
-static int cfgKey = VK_F9;
 static int cfgNotify = 1;
 // [Hud]: the "Chop Happiness +N" / "Chop Training +N" popups (mod/Hud.h)
 static int cfgGainPopup = 1;
@@ -31,12 +30,7 @@ static long long walkCooldownGameMinutes() { return (long long)(cdWalkGameHours 
 // [Collars] (rules/Collars.h)
 static collars::Config cfgCollars;
 
-// [Phone]: the F9 overlay (mod/Overlay.h). Its defaults put it over the game's
-// phone: measured on a 32:9 screen, the phone is centred at 0.925 of the HUD
-// area's width and its top is at 0.60 of its height.
-static int cfgPhone = 1, cfgPhoneHint = 1;
-static float cfgPhoneX = 0.925f, cfgPhoneY = 0.807f, cfgPhoneScale = 1.0f;
-// [Phone]: the app on the real phone (mod/InPhone.h)
+// [Phone]: the app on Franklin's phone (mod/InPhone.h)
 static int cfgInPhone = 1, cfgInChecklist = 1, cfgPhoneIcon = 14, cfgPhoneCell = -1;
 
 static float iniFloat(const char* ini, const char* section, const char* key, float def, float lo, float hi)
@@ -53,7 +47,6 @@ static void loadSettings()
 {
     ModPath ini("Chopagotchi.ini");
     cfgEnabled = GetPrivateProfileIntA("Settings", "Enabled", 1, ini);
-    cfgKey = GetPrivateProfileIntA("Settings", "Key", VK_F9, ini);
     cfgNotify = GetPrivateProfileIntA("Settings", "Notifications", 1, ini);
     cfgGainPopup = GetPrivateProfileIntA("Hud", "GainPopup", 1, ini);
     cfgGainX = iniFloat(ini, "Hud", "GainX", 0.95f, 0, 1);
@@ -90,12 +83,6 @@ static void loadSettings()
     cfgCollars.bondDays = (int)iniFloat(ini, "Collars", "BondDays", 3, 1, 365);
     cfgCollars.findChance = iniFloat(ini, "Collars", "FindChance", 2, 0, 100);
 
-    cfgPhone = GetPrivateProfileIntA("Phone", "App", 1, ini);
-    cfgPhoneHint = GetPrivateProfileIntA("Phone", "Hint", 1, ini);
-    cfgPhoneX = iniFloat(ini, "Phone", "X", 0.925f, 0, 1);
-    cfgPhoneY = iniFloat(ini, "Phone", "Y", 0.807f, 0, 1);
-    cfgPhoneScale = iniFloat(ini, "Phone", "Scale", 1.0f, 0.5f, 2.0f);
-
     cfgInPhone = GetPrivateProfileIntA("Phone", "InPhone", 1, ini);
     cfgInChecklist = GetPrivateProfileIntA("Phone", "InChecklist", 1, ini);
     cfgPhoneIcon = GetPrivateProfileIntA("Phone", "Icon", 14, ini);
@@ -107,8 +94,8 @@ static void loadSettings()
     if (!known) cfgPhoneIcon = 14;
     if (cfgPhoneCell < -1 || cfgPhoneCell > 8) cfgPhoneCell = -1;
 
-    logf("Settings: enabled %d, key 0x%X, gains walk %g+%g/min fetch %g trick %g pet %g, decay 1 per %g min, tricks at %g/%g/%g/%g",
-         cfgEnabled, cfgKey, gainWalkStart, gainWalkMinute, gainFetch, gainTrick, gainPet, decayMinutesPerPoint,
+    logf("Settings: enabled %d, gains walk %g+%g/min fetch %g trick %g pet %g, decay 1 per %g min, tricks at %g/%g/%g/%g",
+         cfgEnabled, gainWalkStart, gainWalkMinute, gainFetch, gainTrick, gainPet, decayMinutesPerPoint,
          xpNeeded[0], xpNeeded[1], xpNeeded[2], xpNeeded[3]);
     if (!cfgInPhone) logf("In-phone app: off");
     else if (cfgInChecklist) logf("In-phone app: on, as a row inside the Checklist app");

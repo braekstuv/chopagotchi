@@ -1,5 +1,5 @@
 // Fake <windows.h> for host-side tests. Only what Chopagotchi.cpp uses, with
-// test hooks (all in namespace fake) to drive the clock, ini files, keys and
+// test hooks (all in namespace fake) to drive the clock, ini files and
 // the memory regions VirtualQuery reports.
 #pragma once
 #include <cstdint>
@@ -24,9 +24,6 @@ typedef uintptr_t SIZE_T;
 #define TRUE 1
 #define FALSE 0
 #define MAX_PATH 260
-#define VK_SHIFT 0x10
-#define VK_CONTROL 0x11
-#define VK_F9 0x78
 #define DLL_PROCESS_DETACH 0
 #define DLL_PROCESS_ATTACH 1
 #define MEM_COMMIT 0x1000
@@ -52,8 +49,6 @@ struct Region { uintptr_t lo, hi; DWORD state, protect; };
 inline ULONGLONG tickMs = 1000000;
 inline std::map<std::string, std::map<std::string, std::string>> iniFiles; // "file|section" -> key -> value
 inline std::vector<Region> regions;
-inline std::map<int, bool> keys;
-inline bool focused = true;
 inline std::string modulePath = "C:\\Games\\GTAV\\Chopagotchi.asi";
 inline std::vector<std::string> deletedFiles;
 
@@ -78,8 +73,6 @@ inline void reset()
     tickMs = 1000000;
     iniFiles.clear();
     regions.clear();
-    keys.clear();
-    focused = true;
     deletedFiles.clear();
 }
 } // namespace fake
@@ -121,15 +114,9 @@ inline SIZE_T VirtualQuery(const void* p, MEMORY_BASIC_INFORMATION* mbi, SIZE_T)
     return 0;
 }
 
-inline HWND GetForegroundWindow() { return fake::focused ? (HWND)0x1234 : nullptr; }
-inline DWORD GetCurrentProcessId() { return 42; }
-inline DWORD GetWindowThreadProcessId(HWND, DWORD* pid) { *pid = 42; return 1; }
-inline short GetAsyncKeyState(int vk) { return fake::keys[vk] ? (short)0x8000 : 0; }
 inline DWORD GetModuleFileNameA(HMODULE, char* out, DWORD n)
 {
     snprintf(out, n, "%s", fake::modulePath.c_str());
     return (DWORD)strlen(out);
 }
 inline BOOL DeleteFileA(const char* path) { fake::deletedFiles.push_back(path); return TRUE; }
-inline UINT MapVirtualKeyA(UINT vk, UINT) { return vk == VK_F9 ? 0x43 : 0; }
-inline int GetKeyNameTextA(LONG, char* out, int n) { return snprintf(out, n, "F9"); }

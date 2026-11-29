@@ -42,7 +42,7 @@ with a message above the minimap when one is:
 | 4 | Keep him at 80+ happiness through 3 in-game days of play in a row (48 minutes of play each; sleeping or skipping time does not count, dropping below 80 starts over) |
 | 5 | A rare find: now and then Chop digs it up while you walk together |
 
-Shift+F9 only switches between collars he has. Every number is under
+The Collar page of the phone app only lets him wear collars he has. Every number is under
 `[Collars]` in `Chopagotchi.ini`, and `Locked=0` makes all five available.
 Progress is kept in `Chopagotchi.state.ini`; a collar he already wore before
 this update stays his.
@@ -52,9 +52,12 @@ the game folder, not in the save game: on an account that once used iFruit the
 game keeps overwriting its own copy with the app's old numbers, so the mod
 holds the values and re-applies them. They are shared by all your saves.
 
-Every number and the key can be changed in `Chopagotchi.ini`.
+Every number can be changed in `Chopagotchi.ini`.
 
 ## Chopagotchi on Franklin's phone
+
+The app on Franklin's phone is the only way to see and control Chopagotchi;
+there are no keyboard shortcuts.
 
 Take out Franklin's phone in story mode and open its Checklist app: below
 "Open Missions" and "Progress" there is a third row, "Chopagotchi". Choose it
@@ -89,25 +92,11 @@ Settings, under `[Phone]` in the ini:
 The mod finds the phone's data by its contents each time, not by numbers tied
 to one game version, and checks it before writing anything. If it does not
 recognise the data, for example after a game update, the phone is left alone,
-`Chopagotchi.log` says why ("In-phone app: ..."), and the overlay below still
-works.
+`Chopagotchi.log` says why ("In-phone app: ..."), and the mod keeps running
+without an app (happiness, training and collars still count).
 
 This part was written from the game's decompiled phone scripts (Enhanced
 1.0.1158.13) and still needs to be confirmed in the game.
-
-## Fallback: the Chopagotchi overlay (F9)
-
-When the real phone can't be used, F9 opens the same pages in a phone-style
-overlay where Franklin's phone sits. Move with the arrow keys (or the d-pad),
-Enter (A) to choose, Backspace (B) to go back or close. Where the in-phone app
-is not possible, a small "Chopagotchi [F9]" tab appears above the real phone as
-a reminder of the key. The overlay follows the game's HUD area and safe-zone
-setting, so it sits by the phone on 16:9 and ultrawide screens alike; nudge it
-with `[Phone]` in the ini.
-
-Other keys: **Ctrl+F9** switches the mod on or off, **Shift+F9** changes his
-collar. Set `App=0` under `[Phone]` to go back to the one-line status message
-on F9.
 
 ## Install (Steam on Linux / Proton)
 

@@ -100,11 +100,6 @@ static long long gameMinutes()
     return cooldowns::gameMinutes(y, m, d, h, mi);
 }
 
-// ---- the phone ------------------------------------------------------------------
-// True while the player has the phone out in his hand.
-static bool phoneOnScreen() { return asBool(call(0x2AFE52F782F25775ULL, u(playerPed()))); }  // IS_PED_RUNNING_MOBILE_PHONE_TASK
-static void setPhoneScale(float s) { call(0xCBDD322A73D6D932ULL, f(s)); }                     // SET_MOBILE_PHONE_SCALE
-
 // ---- screen output --------------------------------------------------------------
 // A message above the minimap.
 static void postFeed(const char* text)
@@ -112,12 +107,6 @@ static void postFeed(const char* text)
     call(0x202709F4C58A0424ULL, str("STRING"));  // BEGIN_TEXT_COMMAND_THEFEED_POST
     call(0x6C188BE134E074AAULL, str(text));      // ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME
     call(0x2ED7843F8F801023ULL, 0, 1);           // END_TEXT_COMMAND_THEFEED_POST_TICKER
-}
-
-// DRAW_RECT, given by its top-left corner and size in screen fractions.
-static void drawRect(float x, float y, float w, float h, int r, int g, int b, int a)
-{
-    call(0x3A618A217E5154F0ULL, f(x + w / 2), f(y + h / 2), f(w), f(h), u(r), u(g), u(b), u(a), 0);
 }
 
 enum Align { AlignCentre = 0, AlignLeft = 1, AlignRight = 2 };  // SET_TEXT_JUSTIFICATION values

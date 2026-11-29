@@ -27,8 +27,7 @@
 // launches "appContacts", row 1 "appTextMessage", row 3 "appCamera", each
 // stored next to its own hash) and the phone's state by the sound set label
 // ("Phone_SoundSet_...") that sits a fixed distance before it. Every value is
-// checked before anything is written; if a check fails the phone is left alone
-// and the caller keeps using its own overlay.
+// checked before anything is written; if a check fails the phone is left alone.
 //
 // No game or Windows calls in here: the game is reached through Host, so the
 // whole thing runs against a fake phone in tests/test_real_phone.cpp.

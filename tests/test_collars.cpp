@@ -18,11 +18,8 @@ static void testStart()
     CHECK(isUnlocked(p, c, 0));
     for (int i = 1; i < kCount; ++i) CHECK(!isUnlocked(p, c, i));
     CHECK(!isUnlocked(p, c, -1) && !isUnlocked(p, c, 5));
-    CHECK_EQ(next(p, c, 0), 0);  // nothing else to switch to
     c.locked = false;
     for (int i = 0; i < kCount; ++i) CHECK(isUnlocked(p, c, i));
-    CHECK_EQ(next(p, c, 4), 0);
-    CHECK_EQ(next(p, c, 1), 2);
 }
 
 static void testAchievements()
@@ -35,9 +32,6 @@ static void testAchievements()
     CHECK(isUnlocked(p, c, 1));
     for (int i = 0; i < 49; ++i) CHECK_EQ(onFetch(p, c), 0);
     CHECK_EQ(onFetch(p, c), 1 << 2);
-    CHECK_EQ(next(p, c, 0), 1);
-    CHECK_EQ(next(p, c, 1), 2);
-    CHECK_EQ(next(p, c, 2), 0);
 
     // Lowering a threshold in the ini unlocks on the next event.
     Progress q;
