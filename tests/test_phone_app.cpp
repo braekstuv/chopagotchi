@@ -1,4 +1,4 @@
-// Tests for rules/PhoneApp.h: opening and navigating the phone app, the
+// Tests for rules/PhoneApp.h: navigating the phone app, the
 // actions it asks for, and the text its screens show.
 #include "rules/PhoneApp.h"
 #include "check.h"
@@ -9,37 +9,37 @@ using namespace phoneapp;
 
 static bool same(const char* a, const char* b) { return std::strcmp(a, b) == 0; }
 
+// The phone opens the app (mod/InPhone.h); here it starts fresh on Home.
+static void open(App& app)
+{
+    app = App();
+    app.open = true;
+}
+
 static void testOpenClose()
 {
     App app;
-    // Only the app key opens it; other keys do nothing while it is closed.
+    // Keys do nothing while it is closed.
     CHECK_EQ(press(app, KeySelect, 0).type, None);
     CHECK_EQ(press(app, KeyBack, 0).type, None);
     CHECK(!app.open);
-    CHECK_EQ(press(app, KeyApp, 0).type, Opened);
-    CHECK(app.open);
+    open(app);
     CHECK_EQ(app.page, Home);
     CHECK_EQ(app.cursor, 0);
-    // The app key closes it from any page; Back closes it only from Home.
+    // Back steps up to Home, and from Home closes it.
     press(app, KeySelect, 0);  // Overview
     CHECK_EQ(app.page, Overview);
-    CHECK_EQ(press(app, KeyApp, 0).type, Closed);
-    CHECK(!app.open);
-    press(app, KeyApp, 0);
+    CHECK_EQ(press(app, KeyBack, 0).type, None);
+    CHECK_EQ(app.page, Home);
+    CHECK(app.open);
     CHECK_EQ(press(app, KeyBack, 0).type, Closed);
     CHECK(!app.open);
-    // Reopening starts fresh on Home.
-    press(app, KeyApp, 0);
-    press(app, KeyDown, 0);
-    press(app, KeyApp, 0);
-    press(app, KeyApp, 0);
-    CHECK_EQ(app.cursor, 0);
 }
 
 static void testHomeNavigation()
 {
     App app;
-    press(app, KeyApp, 0);
+    open(app);
     // Up from the top wraps to the bottom, down from the bottom to the top.
     press(app, KeyUp, 0);
     CHECK_EQ(app.cursor, ItemSettings);
@@ -81,7 +81,7 @@ static void testHomeNavigation()
 static void testCollars()
 {
     App app;
-    press(app, KeyApp, 0);
+    open(app);
     app.cursor = ItemCollar;
     // The cursor starts on the collar Chop wears.
     press(app, KeySelect, 3);
@@ -109,7 +109,7 @@ static void testCollars()
 static void testSettings()
 {
     App app;
-    press(app, KeyApp, 0);
+    open(app);
     app.cursor = ItemSettings;
     press(app, KeySelect, 0);
     CHECK_EQ(press(app, KeySelect, 0).type, ToggleMod);

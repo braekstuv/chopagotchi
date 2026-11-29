@@ -1,4 +1,4 @@
-// Chopagotchi - watching what the player does with Chop, and the hotkey actions.
+// Chopagotchi - watching what the player does with Chop.
 #pragma once
 #include <windows.h>
 #include <cstring>
@@ -190,36 +190,4 @@ static void tick(float dt)
             addHappiness(-1.0f, "Time apart");
         }
     }
-}
-
-// F9 with [Phone] App=0: a one-line status message.
-static void showStatus()
-{
-    if (!ready()) {
-        notify("Chopagotchi: Chop's data not found. See Chopagotchi.log.");
-        return;
-    }
-    int level = levelForXp(g_xp);
-    if (level < 4)
-        notify("Chop: %s (%d/100). Tricks %d/4, next: %s at %d/%d training.", moodName(mood(g_happy)), (int)g_happy,
-               level, kTrickNames[level], (int)g_xp, (int)xpNeeded[level]);
-    else
-        notify("Chop: %s (%d/100). Knows all 4 tricks.", moodName(mood(g_happy)), (int)g_happy);
-}
-
-// Shift+F9: the next collar Chop has earned.
-static void cycleCollar()
-{
-    if (!ready()) return;
-    int32_t collar = g_collar;
-    if (collar < 0) readInt(g_block + kOffCollar, &collar);
-    int next = collars::next(g_collarProgress, cfgCollars, collar);
-    if (next == collar) {
-        notify("Chop has no other collar yet.");
-        return;
-    }
-    g_collar = next;
-    g_stateDirty = true;
-    applyToGame();
-    notify("Chop collar: %d", g_collar + 1);
 }

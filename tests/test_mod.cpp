@@ -48,9 +48,7 @@ std::vector<Drawn> drawn;                                    // text drawn on sc
 std::vector<uint64_t> globals(0x40000 + 0x1000, 0);
 // Phone app
 std::set<int> controls;                                      // controls just pressed this frame
-std::set<int> disabled;                                      // controls the mod switched off
-bool phoneUp = false, inVehicle = false;
-float phoneScale = -1;                                       // last SET_MOBILE_PHONE_SCALE, -1 = never set
+bool inVehicle = false;
 float chopOffset[3] = {0, 0, 0};                             // Chop's position relative to the player
 std::vector<int> tasks;                                      // peds sent to the player (TASK_GO_TO_ENTITY)
 std::vector<std::string> movieCalls;                         // what was sent to the phone's movie
@@ -139,9 +137,6 @@ uint64_t* shv_nativeCall()
         for (int i = 0; i < 3; ++i) g_nResult[i] = floatBits(playerPos[i] + (e(0) == kChop ? chopOffset[i] : 0));
         break;
     case 0x91AEF906BCA88877ULL: r = controls.count(e(1)); break;                             // IS_DISABLED_CONTROL_JUST_PRESSED
-    case 0xFE99B66D079CF6BCULL: disabled.insert(e(1)); break;                                // DISABLE_CONTROL_ACTION
-    case 0x2AFE52F782F25775ULL: r = e(0) == kPlayer && phoneUp; break;                       // IS_PED_RUNNING_MOBILE_PHONE_TASK
-    case 0xCBDD322A73D6D932ULL: phoneScale = asFloat(arg(0)); break;                         // SET_MOBILE_PHONE_SCALE
     case 0x997ABD671D25CA0BULL: r = inVehicle; break;                                        // IS_PED_IN_ANY_VEHICLE
     case 0x6A071245EB0D1882ULL: tasks.push_back(e(0)); break;                                // TASK_GO_TO_ENTITY
     case 0x9DE624D2FC4B603FULL: r = online; break;
@@ -757,7 +752,7 @@ TEST(popup_position_comes_from_ini)
 TEST(settings_defaults)
 {
     resetMod();
-    EXPECT(cfgEnabled == 1 && cfgKey == VK_F9 && cfgNotify == 1 && cfgGainPopup == 1);
+    EXPECT(cfgEnabled == 1 && cfgNotify == 1 && cfgGainPopup == 1);
     EXPECT_NEAR(gainWalkStart, 5, 1e-6);
     EXPECT_NEAR(gainFetch, 3, 1e-6);
     EXPECT_NEAR(gainPet, 5, 1e-6);
@@ -1061,49 +1056,8 @@ TEST(nothing_happens_without_chops_data)
 }
 
 // =================================================================================
-// Keys and loading
+// Loading
 // =================================================================================
-TEST(status_message)
-{
-    resetMod();
-    startWith(50, 30);
-    showStatus();
-    EXPECT(feedHas("Chop: content (50/100). Tricks 1/4, next: Paw at 30/60 training."));
-    game::feed.clear();
-    g_xp = 500;
-    showStatus();
-    EXPECT(feedHas("Knows all 4 tricks"));
-}
-
-TEST(status_without_data)
-{
-    resetMod();
-    showStatus();
-    EXPECT(feedHas("data not found"));
-}
-
-TEST(collar_cycles_through_five)
-{
-    resetMod();
-    startWith(50);
-    g_collarProgress.unlocked = 31;
-    game::globals[kDefaultBlock + kOffCollar] = 3;
-    cycleCollar();
-    EXPECT(g_collar == 4);
-    cycleCollar();
-    EXPECT(g_collar == 0);
-    EXPECT(game::globals[kDefaultBlock + kOffCollar] == 0);
-}
-
-TEST(key_only_counts_when_game_focused)
-{
-    resetMod();
-    fake::keys[VK_F9] = true;
-    EXPECT(down(VK_F9) && gameFocused());
-    fake::focused = false;
-    EXPECT(!gameFocused());
-}
-
 TEST(dll_main_sets_folder_and_clears_log)
 {
     resetMod();
@@ -1118,329 +1072,88 @@ TEST(dll_main_sets_folder_and_clears_log)
 }
 
 // =================================================================================
-// Phone app
+// What the phone app does
 // =================================================================================
-static void resetPhone()
+static void resetActions()
 {
-    g_app = phoneapp::App();
-    g_appNote[0] = 0;
-    g_appNoteUntil = 0;
-    loadSettings();
-    game::controls.clear();
-    game::phoneUp = false;
     game::inVehicle = false;
-    game::phoneScale = -1;
-    g_phoneShrunk = false;
-    game::aspect = 16.0f / 9.0f;
-    game::safeZone = 1.0f;
     game::chopOffset[0] = game::chopOffset[1] = game::chopOffset[2] = 0;
     game::tasks.clear();
+    game::feed.clear();
 }
 
-static bool drawnHas(const char* part)
+static void act(phoneapp::ActionType type, int value = 0)
 {
-    for (auto& d : game::drawn)
-        if (d.text.find(part) != std::string::npos) return true;
-    return false;
+    phoneapp::Action a;
+    a.type = type;
+    a.value = value;
+    phoneAct(a);
 }
 
-// Presses one of the phone's controls for a frame and draws the next frame.
-static void phoneKey(int control)
-{
-    game::controls = {control};
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
-    game::controls.clear();
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
-}
-static const int kUp = 172, kDown = 173, kSelect = 176, kBack = 177;
-
-static void openPhone()
-{
-    phonePress(phoneapp::KeyApp);
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
-}
-
-TEST(phone_app_opens_on_home_with_mood)
+TEST(phone_whistle)
 {
     resetMod();
-    resetPhone();
-    startWith(72);
-    openPhone();
-    EXPECT(g_app.open);
-    EXPECT(drawnHas("Chopagotchi"));
-    EXPECT(drawnHas("Chop is happy"));
-    EXPECT(drawnHas("72/100"));
-    for (const char* item : {"Overview", "Cooldowns", "Collar", "Whistle for Chop", "Settings"}) EXPECT(drawnHas(item));
-    phonePress(phoneapp::KeyApp);  // the key again closes it
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
-    EXPECT(!g_app.open);
-    EXPECT(game::drawn.empty());
-}
-
-TEST(phone_app_backspace_closes_from_home)
-{
-    resetMod();
-    resetPhone();
+    resetActions();
     startWith(50);
-    openPhone();
-    phoneKey(kBack);
-    EXPECT(!g_app.open);
-}
+    game::chopOffset[0] = 30;
+    act(phoneapp::Whistle);
+    EXPECT(game::tasks.size() == 1 && game::tasks[0] == game::kChop);
+    EXPECT(feedHas("Chop comes running"));
 
-TEST(phone_app_switches_off_game_controls_while_open)
-{
-    resetMod();
-    resetPhone();
-    startWith(50);
-    game::disabled.clear();
-    phoneFrame(fake::tickMs);
-    EXPECT(game::disabled.empty());  // closed: the game keeps its controls
-    openPhone();
-    for (int c : {27, 172, 173, 176, 177}) EXPECT(game::disabled.count(c));
-}
+    game::tasks.clear();
+    game::chopOffset[0] = 1;
+    act(phoneapp::Whistle);
+    EXPECT(game::tasks.empty());
+    EXPECT(feedHas("right beside you"));
 
-TEST(phone_app_overview_shows_progress)
-{
-    resetMod();
-    resetPhone();
-    startWith(50, 90);  // content, Sit + Paw, halfway to Beg
-    openPhone();
-    phoneKey(kSelect);
-    EXPECT(g_app.page == phoneapp::Overview);
-    EXPECT(drawnHas("Content  50/100"));
-    EXPECT(drawnHas("2 of 4"));
-    EXPECT(drawnHas("Sit, Paw"));
-    EXPECT(drawnHas("Beg at 120"));
-    EXPECT(drawnHas("With you"));
+    game::chopOffset[0] = 500;
+    act(phoneapp::Whistle);
+    EXPECT(game::tasks.empty());
+    EXPECT(feedHas("too far"));
+
+    game::chopOffset[0] = 30;
+    game::inVehicle = true;
+    act(phoneapp::Whistle);
+    EXPECT(game::tasks.empty());
+    EXPECT(feedHas("car"));
+    game::inVehicle = false;
+
     game::chopExists = false;
     tick(0.25f);
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
-    EXPECT(drawnHas("At home"));
-    phoneKey(kBack);
-    EXPECT(g_app.open && g_app.page == phoneapp::Home);
+    act(phoneapp::Whistle);
+    EXPECT(game::tasks.empty());
+    EXPECT(feedHas("isn't with you"));
 }
 
-TEST(phone_app_cooldowns_show_time_left)
+TEST(phone_settings_toggle_and_save)
 {
     resetMod();
-    resetPhone();
-    startWith(50, 25);  // knows Sit only
-    g_cd.fetchReadyAt = g_fakeWallTime + 185;
-    g_cd.lastWalkGameMinute = gameMinutes() - 60;
-    openPhone();
-    phoneKey(kDown);
-    phoneKey(kSelect);
-    EXPECT(g_app.page == phoneapp::Timers);
-    EXPECT(drawnHas("3m 05s"));      // fetch
-    EXPECT(drawnHas("23h 00m"));     // walk bonus, in-game time
-    EXPECT(drawnHas("Ready"));       // Sit, petting
-    EXPECT(drawnHas("Not learned")); // Paw, Beg
-}
-
-TEST(phone_app_sets_collar)
-{
-    resetMod();
-    resetPhone();
+    resetActions();
     startWith(50);
-    g_collarProgress.unlocked = 31;
-    game::globals[kDefaultBlock + kOffCollar] = 2;
-    openPhone();
-    phoneKey(kDown);
-    phoneKey(kDown);
-    phoneKey(kSelect);
-    EXPECT(g_app.page == phoneapp::Collars);
-    EXPECT(g_app.cursor == 2);  // starts on the collar he wears
-    phoneKey(kDown);
-    phoneKey(kSelect);
-    EXPECT(g_collar == 3);
-    EXPECT(g_stateDirty);
-    EXPECT(game::globals[kDefaultBlock + kOffCollar] == 3);
-    EXPECT(game::globals[kDefaultBlock + kOffUsedApp] == 1);
-    EXPECT(drawnHas("Wearing"));
-}
-
-TEST(phone_app_settings_toggle_and_save)
-{
-    resetMod();
-    resetPhone();
-    startWith(50);
-    openPhone();
-    phoneKey(kUp);  // wraps to Settings
-    phoneKey(kSelect);
-    EXPECT(g_app.page == phoneapp::Settings);
-    phoneKey(kDown);
-    phoneKey(kSelect);  // Messages off
+    act(phoneapp::ToggleMessages);
     EXPECT(cfgNotify == 0);
-    EXPECT(fake::getIni(kIni, "Settings", "Notifications") && std::string(fake::getIni(kIni, "Settings", "Notifications")) == "0");
-    phoneKey(kDown);
-    phoneKey(kSelect);  // happiness popup off
+    EXPECT(std::string(fake::getIni(kIni, "Settings", "Notifications")) == "0");
+    act(phoneapp::ToggleGainPopup);
     EXPECT(cfgGainPopup == 0);
     EXPECT(std::string(fake::getIni(kIni, "Hud", "GainPopup")) == "0");
-    phoneKey(kDown);
-    phoneKey(kSelect);  // mod off, and the app still works to switch it back on
+    act(phoneapp::ToggleMod);  // off, and the app still works to switch it back on
     EXPECT(cfgEnabled == 0);
-    phoneKey(kSelect);
+    act(phoneapp::ToggleMod);
     EXPECT(cfgEnabled == 1);
     EXPECT(std::string(fake::getIni(kIni, "Settings", "Enabled")) == "1");
 }
 
-static void whistle()
-{
-    g_app.open = true;
-    g_app.page = phoneapp::Home;
-    g_app.cursor = phoneapp::ItemWhistle;
-    phoneKey(kSelect);
-}
-
-TEST(phone_app_whistle)
+TEST(phone_sets_collar)
 {
     resetMod();
-    resetPhone();
+    resetActions();
     startWith(50);
-    game::chopOffset[0] = 30;
-    whistle();
-    EXPECT(game::tasks.size() == 1 && game::tasks[0] == game::kChop);
-    EXPECT(drawnHas("Chop comes running"));
-
-    game::tasks.clear();
-    game::chopOffset[0] = 1;
-    whistle();
-    EXPECT(game::tasks.empty());
-    EXPECT(drawnHas("right beside you"));
-
-    game::chopOffset[0] = 500;
-    whistle();
-    EXPECT(game::tasks.empty());
-    EXPECT(drawnHas("too far"));
-
-    game::chopOffset[0] = 30;
-    game::inVehicle = true;
-    whistle();
-    EXPECT(game::tasks.empty());
-    EXPECT(drawnHas("car"));
-    game::inVehicle = false;
-
-    game::chopExists = false;
-    tick(0.25f);
-    whistle();
-    EXPECT(game::tasks.empty());
-    EXPECT(drawnHas("isn't with you"));
-
-    // The note fades after a few seconds.
-    fake::tickMs += 4000;
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
-    EXPECT(!drawnHas("isn't with you"));
-}
-
-TEST(phone_app_hint_shows_over_real_phone)
-{
-    resetMod();
-    resetPhone();
-    startWith(50);
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
-    EXPECT(!drawnHas("Chopagotchi"));
-    game::phoneUp = true;
-    phoneFrame(fake::tickMs);
-    EXPECT(drawnHas("Chopagotchi  [F9]"));
-    fake::setIni(kIni, "Phone", "Hint", "0");
-    loadSettings();
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
-    EXPECT(game::drawn.empty());
-}
-
-static float drawnX(const char* part)
-{
-    for (auto& d : game::drawn)
-        if (d.text.find(part) != std::string::npos) return d.x;
-    return -1;
-}
-
-TEST(phone_app_sits_by_the_phone_on_any_screen)
-{
-    resetMod();
-    resetPhone();
-    startWith(50);
-    game::phoneUp = true;
-    auto hintX = []() { game::drawn.clear(); phoneFrame(fake::tickMs); return drawnX("Chopagotchi  [F9]"); };
-    EXPECT_NEAR(hintX(), 0.925, 1e-4);                // 16:9
-    for (auto& d : game::drawn)                       // just above the phone's top (0.607)
-        if (d.text == "Chopagotchi  [F9]") EXPECT_NEAR(d.y, 0.607 - 0.034 + 0.002, 1e-3);
-    game::aspect = 32.0f / 9.0f;                      // super ultrawide: HUD in the middle half
-    EXPECT_NEAR(hintX(), 0.25 + 0.925 * 0.5, 1e-4);
-    game::aspect = 21.0f / 9.0f;
-    EXPECT_NEAR(hintX(), 0.5 - (16.0 / 21) / 2 + 0.925 * (16.0 / 21), 1e-4);
-    game::aspect = 16.0f / 9.0f;
-    game::safeZone = 0.9f;                            // smaller safe zone pulls it inwards
-    EXPECT_NEAR(hintX(), 0.05 + 0.925 * 0.9, 1e-4);
-    // The app itself follows the same anchor.
-    game::aspect = 32.0f / 9.0f;
-    game::safeZone = 1.0f;
-    game::phoneUp = false;
-    openPhone();
-    EXPECT_NEAR(drawnX("Chopagotchi"), 0.7125, 1e-4);
-}
-
-TEST(phone_app_replaces_the_real_phone)
-{
-    resetMod();
-    resetPhone();
-    startWith(50);
-    openPhone();                       // phone not out: leave it alone
-    EXPECT(game::phoneScale == -1);
-    phonePress(phoneapp::KeyApp);
-    phoneFrame(fake::tickMs);
-    EXPECT(game::phoneScale == -1);
-
-    game::phoneUp = true;              // phone out: the app hides it while open
-    openPhone();
-    EXPECT(game::phoneScale == 0);
-    EXPECT(drawnHas("Overview"));
-    EXPECT(!drawnHas("[F9]"));         // no hint tab over the app
-    game::phoneScale = 500;            // the game resets it: hidden again next frame
-    phoneFrame(fake::tickMs);
-    EXPECT(game::phoneScale == 0);
-    phoneKey(kBack);                   // closing brings the phone back
-    EXPECT(!g_app.open);
-    EXPECT(game::phoneScale == 500);
-    game::phoneScale = -1;
-    phoneFrame(fake::tickMs);
-    EXPECT(game::phoneScale == -1);    // and stops touching it
-}
-
-TEST(phone_app_hidden_while_paused)
-{
-    resetMod();
-    resetPhone();
-    startWith(50);
-    openPhone();
-    game::paused = true;
-    phoneKey(kSelect);
-    EXPECT(g_app.page == phoneapp::Home);  // input ignored
-    EXPECT(game::drawn.empty());
-    game::paused = false;
-    phoneFrame(fake::tickMs);
-    EXPECT(drawnHas("Chopagotchi"));
-}
-
-TEST(phone_app_can_be_switched_off)
-{
-    resetMod();
-    fake::setIni(kIni, "Phone", "App", "0");
-    resetPhone();
-    startWith(50);
-    phonePress(phoneapp::KeyApp);
-    game::drawn.clear();
-    game::phoneUp = true;
-    phoneFrame(fake::tickMs);
-    EXPECT(game::drawn.empty());
+    g_collarProgress.unlocked = 31;
+    act(phoneapp::SetCollar, 3);
+    EXPECT(g_collar == 3);
+    EXPECT(g_stateDirty);
+    EXPECT(game::globals[kDefaultBlock + kOffCollar] == 3);
+    EXPECT(game::globals[kDefaultBlock + kOffUsedApp] == 1);
 }
 
 // =================================================================================
@@ -1506,7 +1219,7 @@ bool movieHas(const char* part)
 void key(int control)
 {
     game::controls = {control};
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     game::controls.clear();
 }
 // Select on the Checklist icon, and its script up and running.
@@ -1529,13 +1242,8 @@ void reset(bool icon = true)
     g_real = realphone::Phone();
     g_realApp = phoneapp::App();
     g_realScroll = 0;
-    g_phoneShrunk = false;
-    g_app = phoneapp::App();
-    g_appNote[0] = 0;
-    g_appNoteUntil = 0;
     game::movieCalls.clear();
     game::controls.clear();
-    game::phoneUp = false;
     game::playerModel = "player_one";
     loadSettings();
 }
@@ -1547,30 +1255,26 @@ TEST(real_phone_row_inside_checklist)
     realfake::reset(false);
     startWith(72, 65);
     realfake::phoneOut();
-    game::phoneUp = true;
-    game::drawn.clear();
     std::vector<uint64_t> before = game::globals;
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(cfgInChecklist == 1);       // the default
     EXPECT(g_real.onPhone());
-    EXPECT(!drawnHas("[F9]"));
     EXPECT(game::globals == before);   // no icon: nothing is written to the phone's data
     EXPECT(game::movieCalls.empty());
 
     realfake::openChecklist();
-    for (int i = 0; i < 4; ++i) phoneFrame(fake::tickMs);
+    for (int i = 0; i < 4; ++i) realPhoneFrame();
     EXPECT(realfake::movieHas("SET_DATA_SLOT(5,18,2,0,'Chopagotchi')"));
     EXPECT(!g_real.open());
     game::listSelection = 2;           // our row
     realfake::key(176);
     EXPECT(realfake::movieHas("GET_CURRENT_SELECTION(5)"));
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(g_real.open());
     EXPECT(game::endedScripts == std::vector<std::string>{"appChecklist"});
     EXPECT(game::globals[realfake::kAnchor + 12] == 8);
     EXPECT(realfake::movieHas("SET_HEADER(5,'Chopagotchi')"));
     EXPECT(realfake::movieHas("SET_DATA_SLOT(5,18,0,0,'Overview')"));
-    EXPECT(!g_app.open);
 
     realfake::key(176);                // Select: Overview
     EXPECT(g_realApp.page == phoneapp::Overview);
@@ -1591,25 +1295,24 @@ TEST(real_phone_icon_and_pages)
     resetMod();
     realfake::reset();
     startWith(72, 65);
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(!g_real.onPhone());         // no phone data yet: nothing happens
     EXPECT(game::movieCalls.empty());
 
     realfake::phoneOut();
     fake::tickMs += 3000;
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(g_real.onPhone());
     EXPECT(realfake::movieHas("SET_DATA_SLOT(5,1,8,14,0,'Chopagotchi',255)"));
     EXPECT(game::globals[realfake::mapAt(8)] == (uint64_t)g_real.row());
 
     realfake::pressIcon();
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(g_real.open());
     EXPECT((game::globals[realfake::kTable - 7] & (1u << 23)) == 0);
     EXPECT(realfake::movieHas("SET_HEADER(5,'Chopagotchi')"));
     EXPECT(realfake::movieHas("SET_DATA_SLOT(5,18,0,0,'Overview')"));
     EXPECT(realfake::movieHas("SET_DATA_SLOT(5,18,3,0,'Whistle for Chop')"));
-    EXPECT(!g_app.open);               // the F9 app stays out of it
 
     realfake::key(176);                // Select: Overview
     EXPECT(g_realApp.page == phoneapp::Overview);
@@ -1623,7 +1326,7 @@ TEST(real_phone_icon_and_pages)
     realfake::key(177);                // Back: the app's first screen
     EXPECT(g_realApp.page == phoneapp::Home);
     EXPECT(g_real.open());
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(game::globals[realfake::kAnchor + 12] == 7);
 }
 
@@ -1634,9 +1337,9 @@ TEST(real_phone_actions)
     startWith(50);
     g_collarProgress.unlocked = 31;
     realfake::phoneOut();
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     realfake::pressIcon();
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
 
     realfake::key(173);
     realfake::key(173);
@@ -1647,7 +1350,7 @@ TEST(real_phone_actions)
     EXPECT(g_collar == 1);
     EXPECT(realfake::movieHas("'Collar 2 (wearing)'"));
     realfake::key(177);
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
 
     game::feed.clear();
     game::chopOffset[0] = 30;
@@ -1668,27 +1371,20 @@ TEST(real_phone_actions)
     game::tasks.clear();
 }
 
-TEST(real_phone_closes_with_the_phone_and_hides_the_hint)
+TEST(real_phone_closes_with_the_phone)
 {
     resetMod();
     realfake::reset();
     startWith(50);
     realfake::phoneOut();
-    game::phoneUp = true;
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
-    EXPECT(!drawnHas("[F9]"));         // the icon is on the phone: no hint tab needed
+    realPhoneFrame();
     realfake::pressIcon();
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(g_real.open());
-    appKeyPressed();               // F9 while the in-phone app is up does nothing
-    EXPECT(!g_app.open);
     realfake::state(6);                // Back on the first screen: the phone goes home
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(!g_real.open());
     EXPECT(!g_realApp.open);
-    appKeyPressed();               // and F9 opens its own app again
-    EXPECT(g_app.open);
 }
 
 TEST(real_phone_only_for_franklin_and_can_be_switched_off)
@@ -1698,20 +1394,16 @@ TEST(real_phone_only_for_franklin_and_can_be_switched_off)
     startWith(50);
     realfake::phoneOut();
     game::playerModel = "player_zero"; // Michael
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(!g_real.onPhone());
     EXPECT(game::movieCalls.empty());
-    game::phoneUp = true;
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
-    EXPECT(drawnHas("[F9]"));          // the fallback hint is back
     game::playerModel = "player_one";
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(g_real.onPhone());
 
     fake::setIni(kIni, "Phone", "InPhone", "0");
     loadSettings();
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(!g_real.onPhone());
     EXPECT(game::globals[realfake::rowAt(g_real.row(), 4)] == (uint32_t)-99);
     fake::setIni(kIni, "Phone", "InPhone", "1");
@@ -1719,7 +1411,7 @@ TEST(real_phone_only_for_franklin_and_can_be_switched_off)
     fake::setIni(kIni, "Phone", "Cell", "0");
     loadSettings();
     game::movieCalls.clear();
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(realfake::movieHas("SET_DATA_SLOT(5,1,0,40,0,'Chopagotchi',255)"));
     fake::setIni(kIni, "Phone", "Icon", "999");  // no such icon: the default is used
     loadSettings();
@@ -1734,12 +1426,9 @@ TEST(real_phone_left_alone_when_the_data_does_not_check_out)
     realfake::phoneOut();
     game::globals[realfake::rowAt(1, 9)] = 1;   // not the table the game builds
     std::vector<uint64_t> before = game::globals;
-    game::phoneUp = true;
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(game::globals == before);
     EXPECT(game::movieCalls.empty());
-    EXPECT(drawnHas("[F9]"));
 }
 
 // =================================================================================
@@ -1750,10 +1439,15 @@ TEST(collars_start_with_only_the_first)
     resetMod();
     startWith(50);
     game::globals[kDefaultBlock + kOffCollar] = 0;
-    cycleCollar();
-    EXPECT(g_collar == -1);  // nothing else to wear yet
-    EXPECT(feedHas("no other collar yet"));
-    EXPECT(!feedHas("walks"));  // what earns the next one is not given away
+    for (int i = 1; i < 5; ++i) {
+        game::feed.clear();
+        act(phoneapp::SetCollar, i);
+        EXPECT(g_collar == -1);  // nothing else to wear yet
+        EXPECT(feedHas("is locked"));
+        EXPECT(!feedHas("walks") && !feedHas("fetches") && !feedHas("days") && !feedHas("dig"));  // what earns it is not given away
+    }
+    act(phoneapp::SetCollar, 0);
+    EXPECT(g_collar == 0);
 }
 
 TEST(collars_all_available_when_locking_is_off)
@@ -1762,8 +1456,7 @@ TEST(collars_all_available_when_locking_is_off)
     fake::setIni("/tmp/chopagotchi-test/Chopagotchi.ini", "Collars", "Locked", "0");
     loadSettings();
     startWith(50);
-    game::globals[kDefaultBlock + kOffCollar] = 3;
-    cycleCollar();
+    act(phoneapp::SetCollar, 4);
     EXPECT(g_collar == 4);
     fake::setIni("/tmp/chopagotchi-test/Chopagotchi.ini", "Collars", "Locked", "1");
 }
@@ -1793,7 +1486,7 @@ TEST(collar_two_for_walks)
     step(0.25f);
     EXPECT(g_collarProgress.walks == 2);
     EXPECT(feedHas("New collar for Chop: Collar 2, for 2 walks together!"));
-    cycleCollar();
+    act(phoneapp::SetCollar, 1);
     EXPECT(g_collar == 1);
     fake::setIni("/tmp/chopagotchi-test/Chopagotchi.ini", "Collars", "Walks", "10");
 }
@@ -1886,41 +1579,19 @@ TEST(collar_progress_kept_in_state_file)
     EXPECT(g_collarProgress.unlocked == 5);
 }
 
-TEST(phone_app_shows_locked_collars_and_refuses_them)
-{
-    resetMod();
-    resetPhone();
-    startWith(50);
-    g_collarProgress.walks = 3;
-    game::globals[kDefaultBlock + kOffCollar] = 0;
-    openPhone();
-    phoneKey(kDown);
-    phoneKey(kDown);
-    phoneKey(kSelect);
-    EXPECT(g_app.page == phoneapp::Collars);
-    game::drawn.clear();
-    phoneFrame(fake::tickMs);
-    EXPECT(drawnHas("Locked"));
-    EXPECT(!drawnHas("walks") && !drawnHas("fetches") && !drawnHas("days") && !drawnHas("dig"));
-    phoneKey(kDown);
-    phoneKey(kSelect);
-    EXPECT(g_collar == -1);
-    EXPECT(std::string(g_appNote) == "Collar 2 is locked.");
-}
-
 TEST(real_phone_shows_locked_collars)
 {
     resetMod();
     realfake::reset();
     startWith(50);
     realfake::phoneOut();
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     realfake::pressIcon();
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     realfake::key(173);
     realfake::key(173);
     realfake::key(176);  // Collar
-    phoneFrame(fake::tickMs);
+    realPhoneFrame();
     EXPECT(realfake::movieHas("'Collar 2 - Locked'"));
     EXPECT(realfake::movieHas("'Collar 5 - Locked'"));
     EXPECT(!realfake::movieHas("walks") && !realfake::movieHas("dig"));

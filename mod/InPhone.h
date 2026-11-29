@@ -5,8 +5,8 @@
 // on the home screen) that opens the app's pages on the phone's plain list
 // screen. rules/RealPhone.h finds the phone's data and does the work;
 // rules/PhoneScreens.h turns the pages into rows. If the phone's data cannot be
-// found or does not check out, the phone is left alone and the F9 overlay
-// (mod/Overlay.h) is the way in.
+// found or does not check out, the phone is left alone (Chopagotchi.log says
+// why) and the mod carries on without an app.
 #pragma once
 #include "../rules/Joaat.h"
 #include "../rules/PhoneApp.h"
@@ -71,18 +71,15 @@ static void realPhoneKey(phoneapp::Key key)
     Action act = press(g_realApp, key, currentCollar());
     g_realApp.open = true;  // only the phone itself closes this one
     if (g_realApp.page != before) g_realScroll = 0;
-    // What the overlay shows as a note at the bottom goes above the minimap here.
-    g_appNoteToFeed = true;
     phoneAct(act);
-    g_appNoteToFeed = false;
 }
 
-// Called every frame, before the overlay.
+// Called every frame.
 static void realPhoneFrame()
 {
     // Franklin's phone only: Chop is his dog.
     static const uint32_t kFranklin = joaat("player_one");
-    bool want = cfgPhone && cfgInPhone && !onlineSession() && entityModel(playerPed()) == kFranklin;
+    bool want = cfgInPhone && !onlineSession() && entityModel(playerPed()) == kFranklin;
     realphone::Config cfg;
     cfg.icon = cfgPhoneIcon;
     cfg.cell = cfgPhoneCell;

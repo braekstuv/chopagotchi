@@ -11,8 +11,7 @@
 
 namespace phonescreens {
 
-// Everything the pages show, gathered each frame (mod/AppActions.h). The F9
-// overlay draws from the same Status.
+// Everything the pages show, gathered each frame (mod/AppActions.h).
 struct Status {
     bool have = false;                 // Chop's data is loaded
     int mood = 0;                      // 0 unhappy, 1 content, 2 happy

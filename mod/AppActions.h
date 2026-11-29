@@ -1,5 +1,4 @@
-// Chopagotchi - what both apps (the F9 overlay and the one on the real phone)
-// show and do. The menu itself is rules/PhoneApp.h; this gathers Chop's status
+// Chopagotchi - what the app on Franklin's phone shows and does. The menu itself is rules/PhoneApp.h; this gathers Chop's status
 // for the pages and carries out the actions the menu returns.
 #pragma once
 #include <cstdio>
@@ -15,19 +14,11 @@
 #include "Progress.h"
 #include "Settings.h"
 
-// A short note from an action ("Chop comes running!"). The overlay shows it at
-// the bottom of its screen for a few seconds; while g_appNoteToFeed is set (the
-// app on the real phone) it goes above the minimap instead.
-static char g_appNote[96] = "";
-static ULONGLONG g_appNoteUntil = 0;
-static bool g_appNoteToFeed = false;
-
+// A short note from an action ("Chop comes running!"), shown above the minimap.
 static void appNote(const char* text)
 {
-    snprintf(g_appNote, sizeof(g_appNote), "%s", text);
     logf("Phone: %s", text);
-    if (g_appNoteToFeed) postFeed(g_appNote);
-    else g_appNoteUntil = GetTickCount64() + 3500;
+    postFeed(text);
 }
 
 // Everything the app's pages show.

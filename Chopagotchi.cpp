@@ -16,10 +16,9 @@
 //   mod/Hud.h         messages above the minimap, happiness / training popups
 //   mod/ChopData.h    finding Chop's saved data in the script globals
 //   mod/Progress.h    Chop's progress, Chopagotchi.state.ini, writing it to the game
-//   mod/Gameplay.h    watching walks, fetch, tricks and petting; hotkey actions
-//   mod/AppActions.h  what both apps show and do
-//   mod/InPhone.h     the app on Franklin's real phone
-//   mod/Overlay.h     the F9 overlay app
+//   mod/Gameplay.h    watching walks, fetch, tricks and petting
+//   mod/AppActions.h  what the phone app shows and does
+//   mod/InPhone.h     the app on Franklin's phone, the mod's only interface
 // Game-free rules (cooldowns, collars, the app's menu, the real phone's data)
 // live in rules/ and have tests of their own.
 
@@ -29,24 +28,12 @@
 
 #include "mod/Gameplay.h"
 #include "mod/Hud.h"
+#include "mod/InPhone.h"
 #include "mod/Log.h"
-#include "mod/Overlay.h"
 #include "mod/Progress.h"
 #include "mod/Settings.h"
 
 static const char* kVersion = "0.0.1";
-
-// ---- input ------------------------------------------------------------------
-static bool gameFocused()
-{
-    DWORD pid = 0;
-    HWND w = GetForegroundWindow();
-    if (!w) return false;
-    GetWindowThreadProcessId(w, &pid);
-    return pid == GetCurrentProcessId();
-}
-
-static bool down(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
 // ---- script -----------------------------------------------------------------
 static void scriptMain()
@@ -60,8 +47,6 @@ static void scriptMain()
     ULONGLONG last = GetTickCount64();
     ULONGLONG nextTick = last + 5000;
     ULONGLONG nextSave = last + 15000;
-    ULONGLONG nextKeyPoll = 0;
-    bool keyWasDown = false;
 
     for (;;) {
         ULONGLONG now = GetTickCount64();
@@ -90,25 +75,7 @@ static void scriptMain()
             applyToGame();
             drawGain(now);
         }
-        phoneFrame(now);
-
-        if (now >= nextKeyPoll) {
-            nextKeyPoll = now + 50;
-            bool keyDown = down(cfgKey) && gameFocused();
-            if (keyDown && !keyWasDown) {
-                if (down(VK_SHIFT)) {
-                    cycleCollar();
-                } else if (down(VK_CONTROL)) {
-                    cfgEnabled = !cfgEnabled;
-                    notify(cfgEnabled ? "Chopagotchi: on" : "Chopagotchi: off");
-                } else if (cfgPhone) {
-                    appKeyPressed();
-                } else {
-                    showStatus();
-                }
-            }
-            keyWasDown = keyDown;
-        }
+        realPhoneFrame();
 
         shv_scriptWait(0);
     }

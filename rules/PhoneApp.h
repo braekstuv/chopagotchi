@@ -1,8 +1,8 @@
 // Chopagotchi - the phone app's menu and the text it shows.
 //
 // Pure logic with no game or Windows calls, so it can be tested on any host
-// (see tests/test_phone_app.cpp). mod/Overlay.h and mod/InPhone.h read the
-// keys and draw the screen; mod/AppActions.h carries out the actions this returns.
+// (see tests/test_phone_app.cpp). mod/InPhone.h opens it when the phone does,
+// feeds it the phone's keys and shows its pages; mod/AppActions.h carries out the actions this returns.
 #pragma once
 #include <cmath>
 #include <cstddef>
@@ -14,11 +14,10 @@ namespace phoneapp {
 
 enum Page { Home, Overview, Timers, Collars, Settings };
 static const char* const kPageTitles[] = {"Chopagotchi", "Overview", "Cooldowns", "Collar", "Settings"};
-enum Key { KeyApp, KeyUp, KeyDown, KeySelect, KeyBack };
+enum Key { KeyUp, KeyDown, KeySelect, KeyBack };
 
 enum ActionType {
     None,
-    Opened,
     Closed,
     Whistle,
     SetCollar,  // value = collar 0..4
@@ -75,15 +74,8 @@ inline HomeItem homeItemFor(Page p)
 inline Action press(App& app, Key key, int currentCollar)
 {
     Action act;
-    if (!app.open) {
-        if (key == KeyApp) {
-            app = App();
-            app.open = true;
-            act.type = Opened;
-        }
-        return act;
-    }
-    if (key == KeyApp || (key == KeyBack && app.page == Home)) {
+    if (!app.open) return act;
+    if (key == KeyBack && app.page == Home) {
         app.open = false;
         act.type = Closed;
         return act;
@@ -126,12 +118,12 @@ inline Action press(App& app, Key key, int currentCollar)
     return act;
 }
 
-// ---- where the app sits ----------------------------------------------------
+// ---- where the HUD sits ----------------------------------------------------
 
 // The game keeps its HUD (minimap, phone) in a 16:9 area centred on wider
 // screens, shrunk by the safe-zone setting. Positions in the ini are inside
-// that area (0,0 = its top left, 1,1 = its bottom right), so the app lands by
-// the phone on 16:9, 21:9 and 32:9 alike.
+// that area (0,0 = its top left, 1,1 = its bottom right), so the popups land
+// by the HUD on 16:9, 21:9 and 32:9 alike.
 struct HudArea {
     float left, top, width, height;  // screen fractions of the safe 16:9 area
     float squeeze;                   // horizontal sizes are multiplied by this (1 on 16:9)
